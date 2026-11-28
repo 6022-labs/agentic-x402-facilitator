@@ -44,28 +44,10 @@ type ExactEvmPayload struct {
 	Permit2Authorization *Permit2Authorization `json:"permit2Authorization,omitempty"`
 }
 
-// PaymentPayload is the signed payment; v2 names the chosen requirements in Accepted, older clients set Scheme/Network.
+// PaymentPayload is the signed payment; Accepted names the requirements the payer chose.
 type PaymentPayload struct {
 	X402Version int                  `json:"x402Version"`
 	Resource    *ResourceInfo        `json:"resource,omitempty"`
-	Accepted    *PaymentRequirements `json:"accepted,omitempty"`
-	Scheme      string               `json:"scheme,omitempty"`
-	Network     string               `json:"network,omitempty"`
+	Accepted    *PaymentRequirements `json:"accepted"`
 	Payload     ExactEvmPayload      `json:"payload"`
-}
-
-// AcceptedScheme is the scheme the payer signed for, from Accepted or the legacy top-level field.
-func (p *PaymentPayload) AcceptedScheme() string {
-	if p.Accepted != nil {
-		return p.Accepted.Scheme
-	}
-	return p.Scheme
-}
-
-// AcceptedNetwork is the network the payer signed for, from Accepted or the legacy top-level field.
-func (p *PaymentPayload) AcceptedNetwork() string {
-	if p.Accepted != nil {
-		return p.Accepted.Network
-	}
-	return p.Network
 }
