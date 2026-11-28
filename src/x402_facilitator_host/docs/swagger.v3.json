@@ -76,17 +76,11 @@
                     "accepted": {
                         "$ref": "#/components/schemas/requests.PaymentRequirements"
                     },
-                    "network": {
-                        "type": "string"
-                    },
                     "payload": {
                         "$ref": "#/components/schemas/requests.ExactEvmPayload"
                     },
                     "resource": {
                         "$ref": "#/components/schemas/requests.ResourceInfo"
-                    },
-                    "scheme": {
-                        "type": "string"
                     },
                     "x402Version": {
                         "type": "integer"

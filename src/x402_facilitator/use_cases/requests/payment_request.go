@@ -28,6 +28,12 @@ func (r *PaymentRequest) ValidateAndSanitize() error {
 			"paymentRequirements is required",
 		)
 	}
+	if r.PaymentPayload.Accepted == nil {
+		return apperrors.NewInvalidPaymentError(
+			enums.PaymentReasonInvalidPayload,
+			"paymentPayload.accepted is required",
+		)
+	}
 	if r.X402Version != enums.X402Version || r.PaymentPayload.X402Version != enums.X402Version {
 		return apperrors.NewInvalidPaymentError(
 			enums.PaymentReasonInvalidX402Version,
@@ -42,7 +48,7 @@ func (r *PaymentRequest) ValidateAndSanitize() error {
 			"only the exact scheme is supported",
 		)
 	}
-	if r.PaymentPayload.AcceptedScheme() != requirements.Scheme {
+	if r.PaymentPayload.Accepted.Scheme != requirements.Scheme {
 		return apperrors.NewInvalidPaymentError(
 			enums.PaymentReasonInvalidScheme,
 			"payload scheme does not match the requirements",
@@ -63,7 +69,7 @@ func (r *PaymentRequest) ValidateAndSanitize() error {
 			"network must be written eip155:<chain id>",
 		)
 	}
-	if r.PaymentPayload.AcceptedNetwork() != requirements.Network {
+	if r.PaymentPayload.Accepted.Network != requirements.Network {
 		return apperrors.NewInvalidPaymentError(
 			enums.PaymentReasonInvalidNetwork,
 			"payload network does not match the requirements",
@@ -143,12 +149,9 @@ func (r *PaymentRequest) validateRequirements() error {
 	return nil
 }
 
-// checkAccepted refuses a v2 payload signed for other terms than the submitted requirements.
+// checkAccepted refuses a payload signed for other terms than the submitted requirements.
 func (r *PaymentRequest) checkAccepted() error {
 	accepted := r.PaymentPayload.Accepted
-	if accepted == nil {
-		return nil
-	}
 	requirements := r.PaymentRequirements
 	// The spec only asks clients to echo a non-default method, so an absent one is not a mismatch.
 	_, echoed := accepted.Extra[extraAssetTransferMethod]

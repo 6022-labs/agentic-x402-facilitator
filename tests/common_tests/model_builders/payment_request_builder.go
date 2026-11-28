@@ -29,7 +29,7 @@ type PaymentRequestBuilder struct {
 	nonce         [32]byte
 	eip712Name    string
 	eip712Version string
-	legacy        bool
+	noAccepted    bool
 	rawRecoveryId bool
 	method        enums.AssetTransferMethod
 }
@@ -95,9 +95,9 @@ func (b *PaymentRequestBuilder) WithEip712Domain(name, version string) *PaymentR
 	return b
 }
 
-// WithLegacyPayload puts scheme and network at the payload's top level instead of in accepted.
-func (b *PaymentRequestBuilder) WithLegacyPayload() *PaymentRequestBuilder {
-	b.legacy = true
+// WithoutAccepted leaves the payload's accepted requirements out.
+func (b *PaymentRequestBuilder) WithoutAccepted() *PaymentRequestBuilder {
+	b.noAccepted = true
 	return b
 }
 
@@ -149,10 +149,7 @@ func (b *PaymentRequestBuilder) Build() *requests.PaymentRequest {
 			Nonce:       hexutil.Encode(b.nonce[:]),
 		}
 	}
-	if b.legacy {
-		payload.Scheme = enums.PaymentSchemeExact.String()
-		payload.Network = network
-	} else {
+	if !b.noAccepted {
 		accepted := *requirements
 		payload.Accepted = &accepted
 	}

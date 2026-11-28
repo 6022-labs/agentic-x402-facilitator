@@ -249,17 +249,11 @@ const docTemplate = `{
                 "accepted": {
                     "$ref": "#/definitions/requests.PaymentRequirements"
                 },
-                "network": {
-                    "type": "string"
-                },
                 "payload": {
                     "$ref": "#/definitions/requests.ExactEvmPayload"
                 },
                 "resource": {
                     "$ref": "#/definitions/requests.ResourceInfo"
-                },
-                "scheme": {
-                    "type": "string"
                 },
                 "x402Version": {
                     "type": "integer"

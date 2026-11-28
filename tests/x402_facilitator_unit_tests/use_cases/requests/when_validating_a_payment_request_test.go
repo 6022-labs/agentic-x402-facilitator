@@ -268,17 +268,17 @@ func TestWhenValidatingAPaymentRequest(t *testing.T) {
 		})
 	})
 
-	t.Run("Given a legacy payload with a top-level scheme and network", func(t *testing.T) {
+	t.Run("Given a payload that names no accepted requirements", func(t *testing.T) {
 		t.Parallel()
 
-		request := model_builders.NewPaymentRequestBuilder().WithLegacyPayload().Build()
+		request := model_builders.NewPaymentRequestBuilder().WithoutAccepted().Build()
 
-		t.Run("Should accept it", func(t *testing.T) {
+		t.Run("Should refuse the payload", func(t *testing.T) {
 			t.Parallel()
 
 			err := request.ValidateAndSanitize()
 
-			assert.NoError(t, err)
+			suite.assertInvalid(t, err, enums.PaymentReasonInvalidPayload.String())
 		})
 	})
 
