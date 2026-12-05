@@ -50,4 +50,6 @@ type PaymentPayload struct {
 	Resource    *ResourceInfo        `json:"resource,omitempty"`
 	Accepted    *PaymentRequirements `json:"accepted"`
 	Payload     ExactEvmPayload      `json:"payload"`
+	// Extensions are the x402 v2 protocol extensions the payer echoed; none is processed yet.
+	Extensions map[string]any `json:"extensions,omitempty"`
 }

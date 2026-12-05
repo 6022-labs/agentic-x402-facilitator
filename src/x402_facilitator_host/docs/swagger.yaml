@@ -49,6 +49,11 @@ definitions:
     properties:
       accepted:
         $ref: '#/definitions/requests.PaymentRequirements'
+      extensions:
+        additionalProperties: {}
+        description: Extensions are the x402 v2 protocol extensions the payer echoed;
+          none is processed yet.
+        type: object
       payload:
         $ref: '#/definitions/requests.ExactEvmPayload'
       resource:

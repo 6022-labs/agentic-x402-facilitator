@@ -249,6 +249,11 @@ const docTemplate = `{
                 "accepted": {
                     "$ref": "#/definitions/requests.PaymentRequirements"
                 },
+                "extensions": {
+                    "description": "Extensions are the x402 v2 protocol extensions the payer echoed; none is processed yet.",
+                    "type": "object",
+                    "additionalProperties": {}
+                },
                 "payload": {
                     "$ref": "#/definitions/requests.ExactEvmPayload"
                 },
