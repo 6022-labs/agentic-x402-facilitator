@@ -15,8 +15,6 @@ import (
 	blockchain_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	"github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_integration_tests/fixtures"
-	blockchain_metrics_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/metrics_mocks/interfaces_mocks"
-	blockchain_interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/services_mocks/interfaces_mocks"
 	interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_mocks/services_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/ethereum/go-ethereum/common/hexutil"
@@ -61,8 +59,6 @@ func WhenBroadcastingATransferBeforeEach(
 			chain.RedisLockStorage,
 			chain.RedisStorage,
 			mockGasBudget,
-			blockchain_metrics_mocks.NewMockRelayerMetricsInterface(mockController),
-			blockchain_interfaces_mocks.NewMockRelayerBalanceRecorderInterface(mockController),
 			zap.NewNop(),
 		),
 	}

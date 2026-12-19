@@ -53,10 +53,6 @@ func NewRelayerMetrics() *RelayerMetrics {
 	return &RelayerMetrics{gasUsed: gasUsed, gasSpent: gasSpent, balance: balance}
 }
 
-func (m *RelayerMetrics) RecordBalance(ctx context.Context, chainId uint64, balanceWei *big.Int) {
-	m.balance.Record(ctx, m.toNativeToken(balanceWei), metric.WithAttributes(m.chainAttribute(chainId)))
-}
-
 func (m *RelayerMetrics) RecordGasSpent(
 	ctx context.Context,
 	chainId uint64,
@@ -67,6 +63,10 @@ func (m *RelayerMetrics) RecordGasSpent(
 	attrs := metric.WithAttributes(m.chainAttribute(chainId), attribute.String("x402.settlement.status", status))
 	m.gasUsed.Add(ctx, int64(gasUsed), attrs)
 	m.gasSpent.Add(ctx, m.toNativeToken(costWei), attrs)
+}
+
+func (m *RelayerMetrics) RecordBalance(ctx context.Context, chainId uint64, balanceWei *big.Int) {
+	m.balance.Record(ctx, m.toNativeToken(balanceWei), metric.WithAttributes(m.chainAttribute(chainId)))
 }
 
 func (m *RelayerMetrics) toNativeToken(wei *big.Int) float64 {

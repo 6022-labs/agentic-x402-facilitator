@@ -10,8 +10,6 @@ import (
 	blockchain_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	"github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_integration_tests/fixtures"
-	blockchain_metrics_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/metrics_mocks/interfaces_mocks"
-	blockchain_interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/services_mocks/interfaces_mocks"
 	interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_mocks/services_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/assert"
@@ -21,10 +19,9 @@ import (
 )
 
 type WhenReadingATransferStatusTestingSuite struct {
-	chain                      *fixtures.IntegrationChain
-	mockGasBudget              *interfaces_mocks.MockGasBudgetInterface
-	mockRelayerBalanceRecorder *blockchain_interfaces_mocks.MockRelayerBalanceRecorderInterface
-	sut                        *blockchain_services.TransferSubmitter
+	chain         *fixtures.IntegrationChain
+	mockGasBudget *interfaces_mocks.MockGasBudgetInterface
+	sut           *blockchain_services.TransferSubmitter
 }
 
 func WhenReadingATransferStatusBeforeEach(t *testing.T) *WhenReadingATransferStatusTestingSuite {
@@ -35,16 +32,10 @@ func WhenReadingATransferStatusBeforeEach(t *testing.T) *WhenReadingATransferSta
 	mockController := gomock.NewController(t)
 	mockGasBudget := interfaces_mocks.NewMockGasBudgetInterface(mockController)
 	mockGasBudget.EXPECT().Reserve(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	mockRelayerMetrics := blockchain_metrics_mocks.NewMockRelayerMetricsInterface(mockController)
-	mockRelayerMetrics.EXPECT().
-		RecordGasSpent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		AnyTimes()
-	mockRelayerBalanceRecorder := blockchain_interfaces_mocks.NewMockRelayerBalanceRecorderInterface(mockController)
 
 	return &WhenReadingATransferStatusTestingSuite{
-		chain:                      chain,
-		mockGasBudget:              mockGasBudget,
-		mockRelayerBalanceRecorder: mockRelayerBalanceRecorder,
+		chain:         chain,
+		mockGasBudget: mockGasBudget,
 		sut: blockchain_services.NewTransferSubmitter(
 			chain.EthClientFactory,
 			chain.TransactorFactory,
@@ -52,15 +43,12 @@ func WhenReadingATransferStatusBeforeEach(t *testing.T) *WhenReadingATransferSta
 			chain.RedisLockStorage,
 			chain.RedisStorage,
 			mockGasBudget,
-			mockRelayerMetrics,
-			mockRelayerBalanceRecorder,
 			zap.NewNop(),
 		),
 	}
 }
 
 func (suite *WhenReadingATransferStatusTestingSuite) expectSettled(txHash common.Hash) {
-	suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 	suite.mockGasBudget.EXPECT().
 		Settle(
 			gomock.Any(),

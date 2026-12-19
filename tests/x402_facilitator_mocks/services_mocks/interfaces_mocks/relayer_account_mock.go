@@ -11,6 +11,7 @@ package interfaces_mocks
 
 import (
 	context "context"
+	big "math/big"
 	reflect "reflect"
 
 	common "github.com/ethereum/go-ethereum/common"
@@ -54,4 +55,19 @@ func (m *MockRelayerAccountInterface) Address(ctx context.Context) (common.Addre
 func (mr *MockRelayerAccountInterfaceMockRecorder) Address(ctx any) *gomock.Call {
 	mr.mock.ctrl.T.Helper()
 	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Address", reflect.TypeOf((*MockRelayerAccountInterface)(nil).Address), ctx)
+}
+
+// Balance mocks base method.
+func (m *MockRelayerAccountInterface) Balance(ctx context.Context, chainId uint64) (*big.Int, error) {
+	m.ctrl.T.Helper()
+	ret := m.ctrl.Call(m, "Balance", ctx, chainId)
+	ret0, _ := ret[0].(*big.Int)
+	ret1, _ := ret[1].(error)
+	return ret0, ret1
+}
+
+// Balance indicates an expected call of Balance.
+func (mr *MockRelayerAccountInterfaceMockRecorder) Balance(ctx, chainId any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "Balance", reflect.TypeOf((*MockRelayerAccountInterface)(nil).Balance), ctx, chainId)
 }

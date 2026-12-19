@@ -1,6 +1,10 @@
 package models
 
-import "github.com/ethereum/go-ethereum/common"
+import (
+	"math/big"
+
+	"github.com/ethereum/go-ethereum/common"
+)
 
 type TransferStatus string
 
@@ -15,4 +19,8 @@ const (
 type Transfer struct {
 	TxHash common.Hash
 	Status TransferStatus
+	// GasUsed is zero until the transfer is mined.
+	GasUsed uint64
+	// GasCost is what the relayer paid in wei, nil until mined or when the node returns no gas price.
+	GasCost *big.Int
 }

@@ -10,8 +10,6 @@ import (
 	blockchain_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	"github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_integration_tests/fixtures"
-	blockchain_metrics_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/metrics_mocks/interfaces_mocks"
-	blockchain_interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/services_mocks/interfaces_mocks"
 	interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_mocks/services_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/assert"
@@ -21,11 +19,9 @@ import (
 )
 
 type WhenAwaitingATransferTestingSuite struct {
-	chain                      *fixtures.IntegrationChain
-	mockGasBudget              *interfaces_mocks.MockGasBudgetInterface
-	mockRelayerMetrics         *blockchain_metrics_mocks.MockRelayerMetricsInterface
-	mockRelayerBalanceRecorder *blockchain_interfaces_mocks.MockRelayerBalanceRecorderInterface
-	sut                        *blockchain_services.TransferSubmitter
+	chain         *fixtures.IntegrationChain
+	mockGasBudget *interfaces_mocks.MockGasBudgetInterface
+	sut           *blockchain_services.TransferSubmitter
 }
 
 func WhenAwaitingATransferBeforeEach(
@@ -36,14 +32,10 @@ func WhenAwaitingATransferBeforeEach(
 	mockController := gomock.NewController(t)
 	mockGasBudget := interfaces_mocks.NewMockGasBudgetInterface(mockController)
 	mockGasBudget.EXPECT().Reserve(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	mockRelayerMetrics := blockchain_metrics_mocks.NewMockRelayerMetricsInterface(mockController)
-	mockRelayerBalanceRecorder := blockchain_interfaces_mocks.NewMockRelayerBalanceRecorderInterface(mockController)
 
 	return &WhenAwaitingATransferTestingSuite{
-		chain:                      chain,
-		mockGasBudget:              mockGasBudget,
-		mockRelayerMetrics:         mockRelayerMetrics,
-		mockRelayerBalanceRecorder: mockRelayerBalanceRecorder,
+		chain:         chain,
+		mockGasBudget: mockGasBudget,
 		sut: blockchain_services.NewTransferSubmitter(
 			chain.EthClientFactory,
 			chain.TransactorFactory,
@@ -51,8 +43,6 @@ func WhenAwaitingATransferBeforeEach(
 			chain.RedisLockStorage,
 			chain.RedisStorage,
 			mockGasBudget,
-			mockRelayerMetrics,
-			mockRelayerBalanceRecorder,
 			zap.NewNop(),
 		),
 	}
@@ -117,10 +107,7 @@ func TestWhenAwaitingATransfer(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAwaitingATransferBeforeEach(t, confirmedChain)
-			suite.mockRelayerMetrics.EXPECT().
-				RecordGasSpent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any())
 			txHash := suite.broadcast(t, suite.chain.FundedPayment(t, 1000))
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 			suite.mockGasBudget.EXPECT().
 				Settle(
 					gomock.Cond(func(ctx context.Context) bool { return ctx.Err() == nil }),
@@ -148,7 +135,6 @@ func TestWhenAwaitingATransfer(t *testing.T) {
 				blockchain_settings.ChainConfig{Confirmations: 10_000, ReceiptTimeout: 3 * time.Second},
 			)
 			txHash := suite.broadcast(t, suite.chain.FundedPayment(t, 1000))
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 			suite.mockGasBudget.EXPECT().
 				Settle(
 					gomock.Any(),
@@ -171,7 +157,6 @@ func TestWhenAwaitingATransfer(t *testing.T) {
 				blockchain_settings.ChainConfig{Confirmations: 10_000, ReceiptTimeout: 3 * time.Second},
 			)
 			txHash := suite.broadcast(t, suite.chain.FundedPayment(t, 1000))
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 			suite.mockGasBudget.EXPECT().
 				Settle(
 					gomock.Any(),
@@ -179,22 +164,6 @@ func TestWhenAwaitingATransfer(t *testing.T) {
 					txHash,
 					gomock.Cond(func(cost *big.Int) bool { return cost.Sign() > 0 }),
 				)
-
-			_, err := suite.sut.AwaitTransfer(context.Background(), suite.chain.ChainId, txHash)
-
-			require.NoError(t, err)
-		})
-
-		t.Run("Should record the relayer's balance again, as it just paid gas", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenAwaitingATransferBeforeEach(
-				t,
-				blockchain_settings.ChainConfig{Confirmations: 10_000, ReceiptTimeout: 3 * time.Second},
-			)
-			suite.mockGasBudget.EXPECT().Settle(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any())
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
-			txHash := suite.broadcast(t, suite.chain.FundedPayment(t, 1000))
 
 			_, err := suite.sut.AwaitTransfer(context.Background(), suite.chain.ChainId, txHash)
 
@@ -209,9 +178,6 @@ func TestWhenAwaitingATransfer(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAwaitingATransferBeforeEach(t, confirmedChain)
-			suite.mockRelayerMetrics.EXPECT().
-				RecordGasSpent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any())
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 			suite.mockGasBudget.EXPECT().Settle(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any())
 			txHash := suite.broadcast(t, suite.chain.FundedPayment(t, 1000))
 
@@ -225,9 +191,6 @@ func TestWhenAwaitingATransfer(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAwaitingATransferBeforeEach(t, confirmedChain)
-			suite.mockRelayerMetrics.EXPECT().
-				RecordGasSpent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any())
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 			suite.mockGasBudget.EXPECT().Settle(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any())
 			builder := suite.chain.FundedPayment(t, 1500)
 			payment := builder.BuildPayment()
@@ -244,35 +207,11 @@ func TestWhenAwaitingATransfer(t *testing.T) {
 			assert.Equal(t, big.NewInt(1000), payeeBalance)
 		})
 
-		t.Run("Should record the relayer's balance again, as it just paid gas", func(t *testing.T) {
+		t.Run("Should report the gas used and its cost", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAwaitingATransferBeforeEach(t, confirmedChain)
-			suite.mockRelayerMetrics.EXPECT().
-				RecordGasSpent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any())
-			suite.mockGasBudget.EXPECT().Settle(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any())
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 			txHash := suite.broadcast(t, suite.chain.FundedPayment(t, 1000))
-
-			_, err := suite.sut.AwaitTransfer(context.Background(), suite.chain.ChainId, txHash)
-
-			require.NoError(t, err)
-		})
-
-		t.Run("Should record the gas the relayer paid", func(t *testing.T) {
-			t.Parallel()
-
-			suite := WhenAwaitingATransferBeforeEach(t, confirmedChain)
-			suite.mockRelayerMetrics.EXPECT().
-				RecordGasSpent(
-					gomock.Any(),
-					suite.chain.ChainId,
-					gomock.Cond(func(gasUsed uint64) bool { return gasUsed > 21000 }),
-					gomock.Cond(func(cost *big.Int) bool { return cost.Sign() > 0 }),
-					"confirmed",
-				)
-			txHash := suite.broadcast(t, suite.chain.FundedPayment(t, 1000))
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 			suite.mockGasBudget.EXPECT().
 				Settle(
 					gomock.Any(),
@@ -281,25 +220,18 @@ func TestWhenAwaitingATransfer(t *testing.T) {
 					gomock.Cond(func(cost *big.Int) bool { return cost.Sign() > 0 }),
 				)
 
-			_, err := suite.sut.AwaitTransfer(context.Background(), suite.chain.ChainId, txHash)
+			transfer, err := suite.sut.AwaitTransfer(context.Background(), suite.chain.ChainId, txHash)
 
 			require.NoError(t, err)
+			assert.Greater(t, transfer.GasUsed, uint64(21000))
+			assert.Positive(t, transfer.GasCost.Sign())
 		})
 
 		t.Run("Should replace its gas reservation with its actual cost", func(t *testing.T) {
 			t.Parallel()
 
 			suite := WhenAwaitingATransferBeforeEach(t, confirmedChain)
-			suite.mockRelayerMetrics.EXPECT().
-				RecordGasSpent(
-					gomock.Any(),
-					suite.chain.ChainId,
-					gomock.Cond(func(gasUsed uint64) bool { return gasUsed > 21000 }),
-					gomock.Cond(func(cost *big.Int) bool { return cost.Sign() > 0 }),
-					"confirmed",
-				)
 			txHash := suite.broadcast(t, suite.chain.FundedPayment(t, 1000))
-			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), suite.chain.ChainId)
 			suite.mockGasBudget.EXPECT().
 				Settle(
 					gomock.Any(),

@@ -17,11 +17,13 @@ import (
 
 type SettlePayment struct {
 	paymentReader
-	paymentVerifier    x402_facilitator_interfaces.PaymentVerifierInterface
-	settlementGuard    x402_facilitator_interfaces.SettlementGuardInterface
-	payerLimiter       x402_facilitator_interfaces.PayerLimiterInterface
-	transferSubmitter  x402_facilitator_interfaces.TransferSubmitterInterface
-	facilitatorMetrics metrics_interfaces.FacilitatorMetricsInterface
+	paymentVerifier        x402_facilitator_interfaces.PaymentVerifierInterface
+	settlementGuard        x402_facilitator_interfaces.SettlementGuardInterface
+	payerLimiter           x402_facilitator_interfaces.PayerLimiterInterface
+	transferSubmitter      x402_facilitator_interfaces.TransferSubmitterInterface
+	relayerBalanceRecorder x402_facilitator_interfaces.RelayerBalanceRecorderInterface
+	facilitatorMetrics     metrics_interfaces.FacilitatorMetricsInterface
+	relayerMetrics         metrics_interfaces.RelayerMetricsInterface
 }
 
 func NewSettlePayment(
@@ -30,15 +32,19 @@ func NewSettlePayment(
 	settlementGuard x402_facilitator_interfaces.SettlementGuardInterface,
 	payerLimiter x402_facilitator_interfaces.PayerLimiterInterface,
 	transferSubmitter x402_facilitator_interfaces.TransferSubmitterInterface,
+	relayerBalanceRecorder x402_facilitator_interfaces.RelayerBalanceRecorderInterface,
 	facilitatorMetrics metrics_interfaces.FacilitatorMetricsInterface,
+	relayerMetrics metrics_interfaces.RelayerMetricsInterface,
 ) *SettlePayment {
 	return &SettlePayment{
-		paymentReader:      paymentReader{assetTransferMethodStrategies: assetTransferMethodStrategies},
-		paymentVerifier:    paymentVerifier,
-		settlementGuard:    settlementGuard,
-		payerLimiter:       payerLimiter,
-		transferSubmitter:  transferSubmitter,
-		facilitatorMetrics: facilitatorMetrics,
+		paymentReader:          paymentReader{assetTransferMethodStrategies: assetTransferMethodStrategies},
+		paymentVerifier:        paymentVerifier,
+		settlementGuard:        settlementGuard,
+		payerLimiter:           payerLimiter,
+		transferSubmitter:      transferSubmitter,
+		relayerBalanceRecorder: relayerBalanceRecorder,
+		facilitatorMetrics:     facilitatorMetrics,
+		relayerMetrics:         relayerMetrics,
 	}
 }
 
@@ -156,7 +162,18 @@ func (u *SettlePayment) settleVerified(
 			fmt.Errorf("await transfer: %w", err),
 		)
 	}
+	u.recordGasSpent(ctx, payment.ChainId, transfer)
+	// Even pending, it may be mined already and its gas paid.
+	u.relayerBalanceRecorder.Record(ctx, payment.ChainId)
 	return responses.NewSettlePaymentResponseFromTransfer(transfer, request.Payer(), request.Network()), nil
+}
+
+// recordGasSpent skips a pending transfer: a reorg could still change its receipt.
+func (u *SettlePayment) recordGasSpent(ctx context.Context, chainId uint64, transfer *models.Transfer) {
+	if transfer.Status == models.TransferStatusPending || transfer.GasCost == nil {
+		return
+	}
+	u.relayerMetrics.RecordGasSpent(ctx, chainId, transfer.GasUsed, transfer.GasCost, string(transfer.Status))
 }
 
 // reportRemembered answers from the transaction already sent; nil, nil when there is none.
@@ -184,6 +201,10 @@ func (u *SettlePayment) reportRemembered(
 			"the chain RPC is unavailable",
 			fmt.Errorf("read transfer status: %w", err),
 		)
+	}
+	// It may have been mined after the first wait ended.
+	if transfer.Status != models.TransferStatusPending {
+		u.relayerBalanceRecorder.Record(ctx, payment.ChainId)
 	}
 	// Never success: answering a settled authorization as paid again would let a replayed payment through.
 	if transfer.Status == models.TransferStatusConfirmed {
