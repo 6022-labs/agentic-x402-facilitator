@@ -49,6 +49,15 @@ func AddX402FacilitatorBlockchainConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
+	if err := container.Decorate(func(
+		relayerBalanceReader blockchain_interfaces.RelayerBalanceReaderInterface,
+		chainsSettings *blockchain_settings.ChainsSettings,
+	) blockchain_interfaces.RelayerBalanceReaderInterface {
+		return blockchain_services.NewCachedRelayerBalanceReader(relayerBalanceReader, chainsSettings)
+	}); err != nil {
+		panic(err)
+	}
+
 	if err := container.Provide(
 		blockchain_services.NewRelayerAccount,
 		dig.As(new(x402_facilitator_interfaces.RelayerAccountInterface)),
