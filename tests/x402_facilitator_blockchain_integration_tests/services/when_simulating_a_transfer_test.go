@@ -10,7 +10,6 @@ import (
 	blockchain_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	"github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_integration_tests/fixtures"
-	blockchain_metrics_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/metrics_mocks/interfaces_mocks"
 	interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_mocks/services_mocks/interfaces_mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -41,7 +40,6 @@ func WhenSimulatingATransferBeforeEach(
 			chain.RedisLockStorage,
 			chain.RedisStorage,
 			chain.UnboundedGasBudget,
-			blockchain_metrics_mocks.NewMockRelayerMetricsInterface(gomock.NewController(t)),
 			zap.NewNop(),
 		),
 	}

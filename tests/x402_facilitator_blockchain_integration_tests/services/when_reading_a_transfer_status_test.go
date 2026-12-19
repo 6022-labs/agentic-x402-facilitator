@@ -10,7 +10,6 @@ import (
 	blockchain_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	"github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_integration_tests/fixtures"
-	blockchain_metrics_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/metrics_mocks/interfaces_mocks"
 	interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_mocks/services_mocks/interfaces_mocks"
 	"github.com/ethereum/go-ethereum/common"
 	"github.com/stretchr/testify/assert"
@@ -33,10 +32,6 @@ func WhenReadingATransferStatusBeforeEach(t *testing.T) *WhenReadingATransferSta
 	mockController := gomock.NewController(t)
 	mockGasBudget := interfaces_mocks.NewMockGasBudgetInterface(mockController)
 	mockGasBudget.EXPECT().Reserve(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).Return(nil).AnyTimes()
-	mockRelayerMetrics := blockchain_metrics_mocks.NewMockRelayerMetricsInterface(mockController)
-	mockRelayerMetrics.EXPECT().
-		RecordGasSpent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		AnyTimes()
 
 	return &WhenReadingATransferStatusTestingSuite{
 		chain:         chain,
@@ -48,7 +43,6 @@ func WhenReadingATransferStatusBeforeEach(t *testing.T) *WhenReadingATransferSta
 			chain.RedisLockStorage,
 			chain.RedisStorage,
 			mockGasBudget,
-			mockRelayerMetrics,
 			zap.NewNop(),
 		),
 	}

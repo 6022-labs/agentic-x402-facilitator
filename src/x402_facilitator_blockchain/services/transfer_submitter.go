@@ -13,7 +13,6 @@ import (
 	x402_facilitator_interfaces "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator/services/interfaces"
 	"github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/factory"
 	"github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/helpers"
-	metrics_interfaces "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/metrics/interfaces"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	"github.com/avast/retry-go/v5"
 	"github.com/ethereum/go-ethereum"
@@ -48,7 +47,6 @@ type TransferSubmitter struct {
 	lockStorage       x402_facilitator_interfaces.LockStorageInterface
 	cacheStorage      x402_facilitator_interfaces.CacheStorageInterface
 	gasBudget         x402_facilitator_interfaces.GasBudgetInterface
-	relayerMetrics    metrics_interfaces.RelayerMetricsInterface
 	logger            *zap.Logger
 }
 
@@ -59,7 +57,6 @@ func NewTransferSubmitter(
 	lockStorage x402_facilitator_interfaces.LockStorageInterface,
 	cacheStorage x402_facilitator_interfaces.CacheStorageInterface,
 	gasBudget x402_facilitator_interfaces.GasBudgetInterface,
-	relayerMetrics metrics_interfaces.RelayerMetricsInterface,
 	logger *zap.Logger,
 ) *TransferSubmitter {
 	return &TransferSubmitter{
@@ -69,7 +66,6 @@ func NewTransferSubmitter(
 		lockStorage:       lockStorage,
 		cacheStorage:      cacheStorage,
 		gasBudget:         gasBudget,
-		relayerMetrics:    relayerMetrics,
 		logger:            logger,
 	}
 }
@@ -206,10 +202,8 @@ func (s *TransferSubmitter) AwaitTransfer(
 	}
 	if status == models.TransferStatusPending {
 		s.refillNonceGap(ctx, client, chain, chainId)
-	} else {
-		s.recordGasSpent(ctx, chainId, receipt, status)
 	}
-	return &models.Transfer{TxHash: txHash, Status: status}, nil
+	return s.transfer(txHash, status, receipt), nil
 }
 
 func (s *TransferSubmitter) TransferStatus(
@@ -236,9 +230,9 @@ func (s *TransferSubmitter) TransferStatus(
 		return nil, fmt.Errorf("read head block: %w", err)
 	}
 	if head < receipt.BlockNumber.Uint64()+chain.Confirmations-1 {
-		return &models.Transfer{TxHash: txHash, Status: models.TransferStatusPending}, nil
+		return s.transfer(txHash, models.TransferStatusPending, receipt), nil
 	}
-	return &models.Transfer{TxHash: txHash, Status: s.outcome(receipt)}, nil
+	return s.transfer(txHash, s.outcome(receipt), receipt), nil
 }
 
 func (s *TransferSubmitter) chain(chainId uint64) (*blockchain_settings.ChainConfig, *ethclient.Client, error) {
@@ -490,6 +484,20 @@ func (s *TransferSubmitter) waitForOutcome(
 	return status, receipt
 }
 
+// transfer takes a nil receipt when the transfer is not mined.
+func (s *TransferSubmitter) transfer(
+	txHash common.Hash,
+	status models.TransferStatus,
+	receipt *types.Receipt,
+) *models.Transfer {
+	transfer := &models.Transfer{TxHash: txHash, Status: status}
+	if receipt != nil {
+		transfer.GasUsed = receipt.GasUsed
+		transfer.GasCost = s.cost(receipt)
+	}
+	return transfer
+}
+
 func (s *TransferSubmitter) outcome(receipt *types.Receipt) models.TransferStatus {
 	if receipt.Status == types.ReceiptStatusFailed {
 		return models.TransferStatusReverted
@@ -510,17 +518,4 @@ func (s *TransferSubmitter) cost(receipt *types.Receipt) *big.Int {
 		return nil
 	}
 	return new(big.Int).Mul(new(big.Int).SetUint64(receipt.GasUsed), receipt.EffectiveGasPrice)
-}
-
-func (s *TransferSubmitter) recordGasSpent(
-	ctx context.Context,
-	chainId uint64,
-	receipt *types.Receipt,
-	status models.TransferStatus,
-) {
-	cost := s.cost(receipt)
-	if cost == nil {
-		return
-	}
-	s.relayerMetrics.RecordGasSpent(ctx, chainId, receipt.GasUsed, cost, string(status))
 }

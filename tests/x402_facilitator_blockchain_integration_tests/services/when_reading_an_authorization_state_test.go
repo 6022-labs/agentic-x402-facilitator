@@ -10,10 +10,8 @@ import (
 	"github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator/models"
 	blockchain_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
-	blockchain_metrics_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/metrics_mocks/interfaces_mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"go.uber.org/mock/gomock"
 	"go.uber.org/zap"
 )
 
@@ -25,10 +23,6 @@ type WhenReadingAnAuthorizationStateTestingSuite struct {
 
 func WhenReadingAnAuthorizationStateBeforeEach(t *testing.T) *WhenReadingAnAuthorizationStateTestingSuite {
 	chain := fixtures.NewIntegrationChain(t, blockchain_settings.ChainConfig{ReceiptTimeout: 30 * time.Second})
-	mockRelayerMetrics := blockchain_metrics_mocks.NewMockRelayerMetricsInterface(gomock.NewController(t))
-	mockRelayerMetrics.EXPECT().
-		RecordGasSpent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
-		AnyTimes()
 
 	return &WhenReadingAnAuthorizationStateTestingSuite{
 		chain: chain,
@@ -39,7 +33,6 @@ func WhenReadingAnAuthorizationStateBeforeEach(t *testing.T) *WhenReadingAnAutho
 			chain.RedisLockStorage,
 			chain.RedisStorage,
 			chain.UnboundedGasBudget,
-			mockRelayerMetrics,
 			zap.NewNop(),
 		),
 		sut: blockchain_services.NewTokenRequester(chain.EthClientFactory),

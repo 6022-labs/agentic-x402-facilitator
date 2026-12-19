@@ -45,6 +45,13 @@ func AddX402FacilitatorConfiguration(container *dig.Container) {
 	}
 
 	if err := container.Provide(
+		metrics.NewRelayerMetrics,
+		dig.As(new(metrics_interfaces.RelayerMetricsInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
 		x402_facilitator_services.NewPayToEligibilityChecker,
 		dig.As(new(x402_facilitator_interfaces.PayToEligibilityCheckerInterface)),
 	); err != nil {
@@ -98,6 +105,13 @@ func AddX402FacilitatorConfiguration(container *dig.Container) {
 	if err := container.Provide(
 		x402_facilitator_services.NewSettlementGuard,
 		dig.As(new(x402_facilitator_interfaces.SettlementGuardInterface)),
+	); err != nil {
+		panic(err)
+	}
+
+	if err := container.Provide(
+		x402_facilitator_services.NewRelayerBalanceRecorder,
+		dig.As(new(x402_facilitator_interfaces.RelayerBalanceRecorderInterface)),
 	); err != nil {
 		panic(err)
 	}

@@ -174,8 +174,9 @@ The service refuses to start otherwise.
 ## Running it in production
 
 **Fund the relayer** on every chain you configure. When it runs dry, every settlement on
-that chain fails. The Grafana dashboard shows its balance; set an alert on
-`x402_facilitator_relayer_balance`.
+that chain fails. The Grafana dashboard shows its balance, read at startup and after each settlement; set an
+alert on `last_over_time(x402_facilitator_relayer_balance[1d])`. An idle instance sends no metrics, so an alert
+on the bare metric would report missing data. A top-up shows after the next settlement or restart.
 
 **Bound the gas.** Anyone who can reach `/settle` can make the relayer pay gas for a payment,
 even a tiny one. Payments to oneself are refused (`self_payment`), and so is a payer past

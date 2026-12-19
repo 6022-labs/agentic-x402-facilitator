@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math/big"
 	"testing"
 
 	x402_facilitator_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator/services"
@@ -25,12 +26,14 @@ import (
 )
 
 type WhenSettlingAPaymentTestingSuite struct {
-	mockPaymentVerifier    *interfaces_mocks.MockPaymentVerifierInterface
-	mockSettlementGuard    *interfaces_mocks.MockSettlementGuardInterface
-	mockPayerLimiter       *interfaces_mocks.MockPayerLimiterInterface
-	mockTransferSubmitter  *interfaces_mocks.MockTransferSubmitterInterface
-	mockFacilitatorMetrics *metrics_mocks.MockFacilitatorMetricsInterface
-	sut                    *use_cases.SettlePayment
+	mockPaymentVerifier        *interfaces_mocks.MockPaymentVerifierInterface
+	mockSettlementGuard        *interfaces_mocks.MockSettlementGuardInterface
+	mockPayerLimiter           *interfaces_mocks.MockPayerLimiterInterface
+	mockTransferSubmitter      *interfaces_mocks.MockTransferSubmitterInterface
+	mockRelayerBalanceRecorder *interfaces_mocks.MockRelayerBalanceRecorderInterface
+	mockFacilitatorMetrics     *metrics_mocks.MockFacilitatorMetricsInterface
+	mockRelayerMetrics         *metrics_mocks.MockRelayerMetricsInterface
+	sut                        *use_cases.SettlePayment
 }
 
 func WhenSettlingAPaymentBeforeEach(t *testing.T) *WhenSettlingAPaymentTestingSuite {
@@ -47,21 +50,27 @@ func WhenSettlingAPaymentBeforeEach(t *testing.T) *WhenSettlingAPaymentTestingSu
 		},
 	)
 
+	mockRelayerBalanceRecorder := interfaces_mocks.NewMockRelayerBalanceRecorderInterface(mockController)
 	mockFacilitatorMetrics := metrics_mocks.NewMockFacilitatorMetricsInterface(mockController)
+	mockRelayerMetrics := metrics_mocks.NewMockRelayerMetricsInterface(mockController)
 
 	return &WhenSettlingAPaymentTestingSuite{
-		mockPaymentVerifier:    mockPaymentVerifier,
-		mockSettlementGuard:    mockSettlementGuard,
-		mockPayerLimiter:       mockPayerLimiter,
-		mockTransferSubmitter:  mockTransferSubmitter,
-		mockFacilitatorMetrics: mockFacilitatorMetrics,
+		mockPaymentVerifier:        mockPaymentVerifier,
+		mockSettlementGuard:        mockSettlementGuard,
+		mockPayerLimiter:           mockPayerLimiter,
+		mockTransferSubmitter:      mockTransferSubmitter,
+		mockRelayerBalanceRecorder: mockRelayerBalanceRecorder,
+		mockFacilitatorMetrics:     mockFacilitatorMetrics,
+		mockRelayerMetrics:         mockRelayerMetrics,
 		sut: use_cases.NewSettlePayment(
 			strategies,
 			mockPaymentVerifier,
 			mockSettlementGuard,
 			mockPayerLimiter,
 			mockTransferSubmitter,
+			mockRelayerBalanceRecorder,
 			mockFacilitatorMetrics,
+			mockRelayerMetrics,
 		),
 	}
 }
@@ -104,13 +113,21 @@ func (suite *WhenSettlingAPaymentTestingSuite) expectRememberedAndReleased(key s
 func (suite *WhenSettlingAPaymentTestingSuite) expectAwaited(txHash common.Hash, status models.TransferStatus) {
 	suite.mockTransferSubmitter.EXPECT().
 		AwaitTransfer(gomock.Any(), uint64(80002), txHash).
-		Return(&models.Transfer{TxHash: txHash, Status: status}, nil)
+		Return(&models.Transfer{TxHash: txHash, Status: status, GasUsed: 60_000, GasCost: big.NewInt(42)}, nil)
+	if status != models.TransferStatusPending {
+		suite.mockRelayerMetrics.EXPECT().
+			RecordGasSpent(gomock.Any(), uint64(80002), uint64(60_000), big.NewInt(42), string(status))
+	}
+	suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), uint64(80002))
 }
 
 func (suite *WhenSettlingAPaymentTestingSuite) expectStatus(txHash common.Hash, status models.TransferStatus) {
 	suite.mockTransferSubmitter.EXPECT().
 		TransferStatus(gomock.Any(), uint64(80002), txHash).
 		Return(&models.Transfer{TxHash: txHash, Status: status}, nil)
+	if status != models.TransferStatusPending {
+		suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), uint64(80002))
+	}
 }
 
 func (suite *WhenSettlingAPaymentTestingSuite) expectSettlement(verified bool, outcome string) {
@@ -338,6 +355,17 @@ func TestWhenSettlingAPayment(t *testing.T) {
 			response, err := suite.sut.Execute(context.Background(), request)
 
 			suite.assertRefused(t, response, err, enums.PaymentReasonInvalidTransactionState.String(), txHash.Hex())
+		})
+
+		t.Run("Should record the relayer's balance again, as it paid gas", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingAPaymentBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			require.NoError(t, err)
 		})
 	})
 
@@ -864,6 +892,17 @@ func TestWhenSettlingAPayment(t *testing.T) {
 
 			suite.assertRefused(t, response, err, enums.PaymentReasonInvalidTransactionState.String(), txHash.Hex())
 		})
+
+		t.Run("Should record the gas spent as reverted", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingAPaymentBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			require.NoError(t, err)
+		})
 	})
 
 	t.Run("Given the transfer is not confirmed in time", func(t *testing.T) {
@@ -891,6 +930,60 @@ func TestWhenSettlingAPayment(t *testing.T) {
 			response, err := suite.sut.Execute(context.Background(), request)
 
 			suite.assertRefused(t, response, err, enums.PaymentReasonSettlementPending.String(), txHash.Hex())
+		})
+
+		t.Run("Should record the relayer's balance again, as it paid gas", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingAPaymentBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			require.NoError(t, err)
+		})
+
+		t.Run("Should not record its gas as spent yet", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingAPaymentBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			require.NoError(t, err)
+		})
+	})
+
+	t.Run("Given the node returns no gas price for the transfer", func(t *testing.T) {
+		t.Parallel()
+
+		builder := model_builders.NewPaymentRequestBuilder()
+		request := builder.BuildSettleRequest()
+		key := builder.BuildPayment().SettlementKey()
+
+		initSuite := func(suite *WhenSettlingAPaymentTestingSuite) {
+			suite.expectAuthorized()
+			suite.expectLocked(key)
+			suite.expectBroadcast(txHash, nil)
+			suite.expectRememberedAndReleased(key, txHash)
+			suite.mockTransferSubmitter.EXPECT().
+				AwaitTransfer(gomock.Any(), uint64(80002), txHash).
+				Return(&models.Transfer{TxHash: txHash, Status: models.TransferStatusConfirmed, GasUsed: 60_000}, nil)
+			suite.mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), uint64(80002))
+			suite.expectSettlement(true, "settled")
+		}
+
+		t.Run("Should answer success without recording the gas spent", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingAPaymentBeforeEach(t)
+			initSuite(suite)
+
+			response, err := suite.sut.Execute(context.Background(), request)
+
+			require.NoError(t, err)
+			assert.True(t, response.Success)
 		})
 	})
 
@@ -923,6 +1016,28 @@ func TestWhenSettlingAPayment(t *testing.T) {
 			assert.Equal(t, txHash.Hex(), response.Transaction)
 			assert.Equal(t, builder.Payer().Hex(), response.Payer)
 			assert.Equal(t, "eip155:80002", response.Network)
+		})
+
+		t.Run("Should record the relayer's balance again, as it paid gas", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingAPaymentBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			require.NoError(t, err)
+		})
+
+		t.Run("Should record the gas spent as confirmed", func(t *testing.T) {
+			t.Parallel()
+
+			suite := WhenSettlingAPaymentBeforeEach(t)
+			initSuite(suite)
+
+			_, err := suite.sut.Execute(context.Background(), request)
+
+			require.NoError(t, err)
 		})
 	})
 }

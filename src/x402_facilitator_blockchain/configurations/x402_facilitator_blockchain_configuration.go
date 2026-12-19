@@ -6,7 +6,6 @@ import (
 	"github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/metrics"
 	metrics_interfaces "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/metrics/interfaces"
 	blockchain_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services"
-	blockchain_interfaces "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services/interfaces"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	"go.uber.org/dig"
 )
@@ -27,25 +26,11 @@ func AddX402FacilitatorBlockchainConfiguration(container *dig.Container) {
 		panic(err)
 	}
 
-	if err := container.Provide(
-		metrics.NewRelayerMetrics,
-		dig.As(new(metrics_interfaces.RelayerMetricsInterface)),
-	); err != nil {
-		panic(err)
-	}
-
 	if err := container.Provide(factory.NewEthClientFactory); err != nil {
 		panic(err)
 	}
 
 	if err := container.Provide(factory.NewTransactorFactory); err != nil {
-		panic(err)
-	}
-
-	if err := container.Provide(
-		blockchain_services.NewRelayerBalanceReader,
-		dig.As(new(blockchain_interfaces.RelayerBalanceReaderInterface)),
-	); err != nil {
 		panic(err)
 	}
 
