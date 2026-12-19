@@ -103,7 +103,7 @@ If any box is unchecked, the work isn't done — finish it before presenting.
 
 ## Module specifics
 - Modules: `x402_facilitator` (domain; x402 wire types live in `use_cases/requests` and never reference `models` (each method's strategy maps them onto `models.Payment`), reason codes in `models/enums`, EIP-712 hashing in `helpers`), `x402_facilitator_blockchain` (RPC, relayer transactions, agent registry lookup), `x402_facilitator_redis` (shared cache and locks), `x402_facilitator_vault` (relayer key), `x402_facilitator_mvc`, `x402_facilitator_host`.
-- Scales horizontally: shared state lives in Redis, never in process memory (only the IP rate limit and the 15-minute cache of the relayer balance gauge are per instance):
+- Scales horizontally: shared state lives in Redis, never in process memory (the IP rate limit alone is per instance):
   - Payee lookup cache, payer limit and gas budget counters.
   - `SettlementGuard`: a per-authorization lock while broadcasting, then the tx hash with the signed terms (other terms under the same nonce are refused) until `validBefore` (at least the lock TTL, at most an hour). It is checked after the local signature check (so only the signer's own request reads it), before the full verification, and again under the lock; `/verify` refuses an authorization already sent; a retry gets that tx as pending, or as already settled (never `success: true`, which would pay a replay).
   - The relayer's per-chain send lock and each signed tx kept per nonce: the next nonce is the first one from `PendingNonceAt` with no kept tx, resending the kept ones on the way so a lost one is put back; signing and sending have their own deadlines inside the lock TTL.

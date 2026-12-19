@@ -5,26 +5,21 @@ import (
 	"math/big"
 	"strconv"
 
-	blockchain_interfaces "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services/interfaces"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/metric"
 	"go.opentelemetry.io/otel/metric/noop"
-	"go.uber.org/zap"
 )
 
 var weiPerNativeToken = new(big.Float).SetInt(new(big.Int).Exp(big.NewInt(10), big.NewInt(18), nil))
 
-// RelayerMetrics reads the relayer balance at each collection, so telemetry off costs no RPC call.
 type RelayerMetrics struct {
 	gasUsed  metric.Int64Counter
 	gasSpent metric.Float64Counter
+	balance  metric.Float64Gauge
 }
 
-func NewRelayerMetrics(
-	relayerBalanceReader blockchain_interfaces.RelayerBalanceReaderInterface,
-	logger *zap.Logger,
-) *RelayerMetrics {
+func NewRelayerMetrics() *RelayerMetrics {
 	noopMeter := noop.NewMeterProvider().Meter(meterName)
 	meter := otel.GetMeterProvider().Meter(meterName)
 
@@ -46,27 +41,20 @@ func NewRelayerMetrics(
 		gasSpent, _ = noopMeter.Float64Counter("x402.facilitator.relayer.gas.spent")
 	}
 
-	relayerMetrics := &RelayerMetrics{gasUsed: gasUsed, gasSpent: gasSpent}
-
-	_, err = meter.Float64ObservableGauge(
+	balance, err := meter.Float64Gauge(
 		"x402.facilitator.relayer.balance",
 		metric.WithUnit("{native_token}"),
 		metric.WithDescription("Native token balance of the relayer wallet"),
-		metric.WithFloat64Callback(func(ctx context.Context, observer metric.Float64Observer) error {
-			for chainId, balance := range relayerBalanceReader.Balances(ctx) {
-				observer.Observe(
-					relayerMetrics.toNativeToken(balance),
-					metric.WithAttributes(relayerMetrics.chainAttribute(chainId)),
-				)
-			}
-			return nil
-		}),
 	)
 	if err != nil {
-		logger.Warn("relayer balance gauge not registered", zap.Error(err))
+		balance, _ = noopMeter.Float64Gauge("x402.facilitator.relayer.balance")
 	}
 
-	return relayerMetrics
+	return &RelayerMetrics{gasUsed: gasUsed, gasSpent: gasSpent, balance: balance}
+}
+
+func (m *RelayerMetrics) RecordBalance(ctx context.Context, chainId uint64, balanceWei *big.Int) {
+	m.balance.Record(ctx, m.toNativeToken(balanceWei), metric.WithAttributes(m.chainAttribute(chainId)))
 }
 
 func (m *RelayerMetrics) RecordGasSpent(

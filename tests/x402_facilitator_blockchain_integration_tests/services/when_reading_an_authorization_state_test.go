@@ -11,6 +11,7 @@ import (
 	blockchain_services "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	blockchain_metrics_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/metrics_mocks/interfaces_mocks"
+	blockchain_interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/services_mocks/interfaces_mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -25,10 +26,13 @@ type WhenReadingAnAuthorizationStateTestingSuite struct {
 
 func WhenReadingAnAuthorizationStateBeforeEach(t *testing.T) *WhenReadingAnAuthorizationStateTestingSuite {
 	chain := fixtures.NewIntegrationChain(t, blockchain_settings.ChainConfig{ReceiptTimeout: 30 * time.Second})
-	mockRelayerMetrics := blockchain_metrics_mocks.NewMockRelayerMetricsInterface(gomock.NewController(t))
+	mockController := gomock.NewController(t)
+	mockRelayerMetrics := blockchain_metrics_mocks.NewMockRelayerMetricsInterface(mockController)
 	mockRelayerMetrics.EXPECT().
 		RecordGasSpent(gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any(), gomock.Any()).
 		AnyTimes()
+	mockRelayerBalanceRecorder := blockchain_interfaces_mocks.NewMockRelayerBalanceRecorderInterface(mockController)
+	mockRelayerBalanceRecorder.EXPECT().Record(gomock.Any(), gomock.Any()).AnyTimes()
 
 	return &WhenReadingAnAuthorizationStateTestingSuite{
 		chain: chain,
@@ -40,6 +44,7 @@ func WhenReadingAnAuthorizationStateBeforeEach(t *testing.T) *WhenReadingAnAutho
 			chain.RedisStorage,
 			chain.UnboundedGasBudget,
 			mockRelayerMetrics,
+			mockRelayerBalanceRecorder,
 			zap.NewNop(),
 		),
 		sut: blockchain_services.NewTokenRequester(chain.EthClientFactory),

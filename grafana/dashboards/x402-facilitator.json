@@ -205,7 +205,7 @@
       "targets": [
         {
           "refId": "A",
-          "expr": "max by (chain_id) (x402_facilitator_relayer_balance{deployment_environment_name=~\"$environment\", service_name=~\"$service\"})",
+          "expr": "min by (chain_id) (x402_facilitator_relayer_balance{deployment_environment_name=~\"$environment\", service_name=~\"$service\"})",
           "legendFormat": "chain {{chain_id}}"
         }
       ]

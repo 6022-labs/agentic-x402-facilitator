@@ -14,6 +14,7 @@ import (
 	"github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/factory"
 	"github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/helpers"
 	metrics_interfaces "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/metrics/interfaces"
+	blockchain_interfaces "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/services/interfaces"
 	blockchain_settings "github.com/6022-labs/agentic-x402-facilitator/src/x402_facilitator_blockchain/settings"
 	"github.com/avast/retry-go/v5"
 	"github.com/ethereum/go-ethereum"
@@ -42,14 +43,15 @@ var (
 
 // TransferSubmitter shares the relayer nonce and send lock in Redis, so replicas never reuse a nonce.
 type TransferSubmitter struct {
-	ethClientFactory  *factory.EthClientFactory
-	transactorFactory *factory.TransactorFactory
-	chainsSettings    *blockchain_settings.ChainsSettings
-	lockStorage       x402_facilitator_interfaces.LockStorageInterface
-	cacheStorage      x402_facilitator_interfaces.CacheStorageInterface
-	gasBudget         x402_facilitator_interfaces.GasBudgetInterface
-	relayerMetrics    metrics_interfaces.RelayerMetricsInterface
-	logger            *zap.Logger
+	ethClientFactory       *factory.EthClientFactory
+	transactorFactory      *factory.TransactorFactory
+	chainsSettings         *blockchain_settings.ChainsSettings
+	lockStorage            x402_facilitator_interfaces.LockStorageInterface
+	cacheStorage           x402_facilitator_interfaces.CacheStorageInterface
+	gasBudget              x402_facilitator_interfaces.GasBudgetInterface
+	relayerMetrics         metrics_interfaces.RelayerMetricsInterface
+	relayerBalanceRecorder blockchain_interfaces.RelayerBalanceRecorderInterface
+	logger                 *zap.Logger
 }
 
 func NewTransferSubmitter(
@@ -60,17 +62,19 @@ func NewTransferSubmitter(
 	cacheStorage x402_facilitator_interfaces.CacheStorageInterface,
 	gasBudget x402_facilitator_interfaces.GasBudgetInterface,
 	relayerMetrics metrics_interfaces.RelayerMetricsInterface,
+	relayerBalanceRecorder blockchain_interfaces.RelayerBalanceRecorderInterface,
 	logger *zap.Logger,
 ) *TransferSubmitter {
 	return &TransferSubmitter{
-		ethClientFactory:  ethClientFactory,
-		transactorFactory: transactorFactory,
-		chainsSettings:    chainsSettings,
-		lockStorage:       lockStorage,
-		cacheStorage:      cacheStorage,
-		gasBudget:         gasBudget,
-		relayerMetrics:    relayerMetrics,
-		logger:            logger,
+		ethClientFactory:       ethClientFactory,
+		transactorFactory:      transactorFactory,
+		chainsSettings:         chainsSettings,
+		lockStorage:            lockStorage,
+		cacheStorage:           cacheStorage,
+		gasBudget:              gasBudget,
+		relayerMetrics:         relayerMetrics,
+		relayerBalanceRecorder: relayerBalanceRecorder,
+		logger:                 logger,
 	}
 }
 
@@ -497,11 +501,12 @@ func (s *TransferSubmitter) outcome(receipt *types.Receipt) models.TransferStatu
 	return models.TransferStatusConfirmed
 }
 
-// settleGas corrects the budget once mined: the gas is paid, whatever the confirmations.
+// settleGas corrects the budget and the balance gauge once mined: the gas is paid, whatever the confirmations.
 func (s *TransferSubmitter) settleGas(ctx context.Context, chainId uint64, receipt *types.Receipt) {
 	if cost := s.cost(receipt); cost != nil {
 		s.gasBudget.Settle(context.WithoutCancel(ctx), chainId, receipt.TxHash, cost)
 	}
+	s.relayerBalanceRecorder.Record(ctx, chainId)
 }
 
 // cost prices the gas at the receipt's effective price, which every post-London node returns; nil without one.

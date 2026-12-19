@@ -41,6 +41,18 @@ func (m *MockRelayerMetricsInterface) EXPECT() *MockRelayerMetricsInterfaceMockR
 	return m.recorder
 }
 
+// RecordBalance mocks base method.
+func (m *MockRelayerMetricsInterface) RecordBalance(ctx context.Context, chainId uint64, balanceWei *big.Int) {
+	m.ctrl.T.Helper()
+	m.ctrl.Call(m, "RecordBalance", ctx, chainId, balanceWei)
+}
+
+// RecordBalance indicates an expected call of RecordBalance.
+func (mr *MockRelayerMetricsInterfaceMockRecorder) RecordBalance(ctx, chainId, balanceWei any) *gomock.Call {
+	mr.mock.ctrl.T.Helper()
+	return mr.mock.ctrl.RecordCallWithMethodType(mr.mock, "RecordBalance", reflect.TypeOf((*MockRelayerMetricsInterface)(nil).RecordBalance), ctx, chainId, balanceWei)
+}
+
 // RecordGasSpent mocks base method.
 func (m *MockRelayerMetricsInterface) RecordGasSpent(ctx context.Context, chainId, gasUsed uint64, costWei *big.Int, status string) {
 	m.ctrl.T.Helper()

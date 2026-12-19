@@ -34,6 +34,7 @@ func main() {
 	defer func() { _ = shutdownTelemetry(context.Background()) }()
 
 	configurations.ConfigureServer(container)
+	configurations.ConfigureRelayerBalance(container)
 
 	err = container.Invoke(func(app *fiber.App, logger *zap.Logger, hostSettings *settings.HostSettings) error {
 		bind := fmt.Sprintf("%s:%d", hostSettings.ListenAddress, hostSettings.ApiPort)

@@ -10,6 +10,7 @@ import (
 	"github.com/6022-labs/agentic-x402-facilitator/tests/common_tests"
 	"github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_integration_tests/fixtures"
 	blockchain_metrics_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/metrics_mocks/interfaces_mocks"
+	blockchain_interfaces_mocks "github.com/6022-labs/agentic-x402-facilitator/tests/x402_facilitator_blockchain_mocks/services_mocks/interfaces_mocks"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.uber.org/mock/gomock"
@@ -34,6 +35,7 @@ func WhenCheckingAPermit2NonceBeforeEach(t *testing.T) *WhenCheckingAPermit2Nonc
 			chain.RedisStorage,
 			chain.UnboundedGasBudget,
 			blockchain_metrics_mocks.NewMockRelayerMetricsInterface(gomock.NewController(t)),
+			blockchain_interfaces_mocks.NewMockRelayerBalanceRecorderInterface(gomock.NewController(t)),
 			zap.NewNop(),
 		),
 		sut: blockchain_services.NewPermit2Requester(chain.EthClientFactory),
