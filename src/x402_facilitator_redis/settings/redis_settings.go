@@ -9,14 +9,17 @@ import (
 
 const RedisSettingsKey = "redis"
 
+const defaultMaxConnectionIdleSeconds = 60
+
 type RedisSettings struct {
-	DB       int64  `koanf:"db"`
-	Host     string `koanf:"host"`
-	Password string `koanf:"password"`
+	DB                       int64  `koanf:"db"`
+	Host                     string `koanf:"host"`
+	Password                 string `koanf:"password"`
+	MaxConnectionIdleSeconds int    `koanf:"max_connection_idle_seconds"`
 }
 
 func NewRedisSettings(logger *zap.Logger, k *koanf.Koanf) *RedisSettings {
-	settings := RedisSettings{}
+	settings := RedisSettings{MaxConnectionIdleSeconds: defaultMaxConnectionIdleSeconds}
 	if err := k.Unmarshal(RedisSettingsKey, &settings); err != nil {
 		logger.Fatal("failed to unmarshal redis settings", zap.Error(err))
 	}
@@ -35,6 +38,11 @@ func NewRedisSettings(logger *zap.Logger, k *koanf.Koanf) *RedisSettings {
 	if settings.DB < 0 {
 		logger.Warn("invalid redis.db value, defaulting to 0")
 		settings.DB = 0
+	}
+
+	if settings.MaxConnectionIdleSeconds <= 0 {
+		logger.Warn("invalid redis.max_connection_idle_seconds value, defaulting to 60")
+		settings.MaxConnectionIdleSeconds = defaultMaxConnectionIdleSeconds
 	}
 
 	return &settings

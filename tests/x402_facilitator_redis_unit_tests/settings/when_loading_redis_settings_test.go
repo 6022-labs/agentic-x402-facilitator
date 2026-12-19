@@ -72,4 +72,55 @@ func TestWhenLoadingRedisSettings(t *testing.T) {
 			assert.Equal(t, int64(0), result.DB)
 		})
 	})
+
+	t.Run("Given no max connection idle time", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{"redis.host": "localhost:6379"}, "."), nil)
+
+		t.Run("Should default to 60 seconds", func(t *testing.T) {
+			t.Parallel()
+
+			result := redis_settings.NewRedisSettings(zap.NewNop(), k)
+
+			assert.Equal(t, 60, result.MaxConnectionIdleSeconds)
+		})
+	})
+
+	t.Run("Given a max connection idle time", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"redis.host":                        "localhost:6379",
+			"redis.max_connection_idle_seconds": 30,
+		}, "."), nil)
+
+		t.Run("Should load it", func(t *testing.T) {
+			t.Parallel()
+
+			result := redis_settings.NewRedisSettings(zap.NewNop(), k)
+
+			assert.Equal(t, 30, result.MaxConnectionIdleSeconds)
+		})
+	})
+
+	t.Run("Given an invalid max connection idle time", func(t *testing.T) {
+		t.Parallel()
+
+		k := koanf.New(".")
+		_ = k.Load(confmap.Provider(map[string]any{
+			"redis.host":                        "localhost:6379",
+			"redis.max_connection_idle_seconds": 0,
+		}, "."), nil)
+
+		t.Run("Should fall back to 60 seconds", func(t *testing.T) {
+			t.Parallel()
+
+			result := redis_settings.NewRedisSettings(zap.NewNop(), k)
+
+			assert.Equal(t, 60, result.MaxConnectionIdleSeconds)
+		})
+	})
 }
