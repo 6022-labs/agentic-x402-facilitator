@@ -147,6 +147,7 @@ That is why every chain must say whether it is a testnet.
 | `vault.kv_v1_mount_path` | `secret` | Its KV v1 mount. |
 | `relayer.vault_key` | `relayer` | The secret whose `private_key` field is the relayer's key. |
 | `redis.host`, `redis.password`, `redis.db` | —, —, `0` | Redis 6.2 or later, shared by every instance. Required. |
+| `redis.max_connection_idle_seconds` | `60` | Closes a Redis connection unused for that long, so an idle service can sleep. |
 | `settlement.lock_ttl_seconds` | `600` | How long a payment stays locked if an instance dies while sending it. |
 | `settlement.max_per_payer_per_hour` | `300` | Settlements per payer, chain and clock hour; `0` for no limit. |
 
