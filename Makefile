@@ -20,9 +20,9 @@ lint:
 fmt:
 	golangci-lint fmt
 
-# mocks requires the deepsearch-mockgen CLI (github.com/FournyP/deepsearch-mockgen-cli).
+# mocks requires mockgen and github.com/FournyP/deepsearch-mockgen-cli v1.0.9 or later.
 mocks:
-	deepsearch-mockgen -S ./src -O ./tests -A -P
+	deepsearch-mockgen-cli -S ./src -O ./tests -A -P
 
 # swagger regenerates the host's API docs (needs the go toolchain; runs swag via go run).
 swagger:
@@ -44,7 +44,7 @@ help:
 	@echo "integration-test - go test integration packages (needs Docker)"
 	@echo "lint        - golangci-lint run ./... (needs golangci-lint v2)"
 	@echo "fmt         - golangci-lint fmt, 120-char cap"
-	@echo "mocks       - regenerate mocks (needs deepsearch-mockgen)"
+	@echo "mocks       - regenerate mocks (needs deepsearch-mockgen-cli)"
 	@echo "swagger     - regenerate host API docs (needs go toolchain)"
 	@echo "abi         - regenerate contract bindings (needs abigen)"
 	@echo "hooks       - install git hooks (format + secret scan on commit, build/lint/test on push)"
